@@ -51,10 +51,13 @@ button.ghost:hover{color:var(--text)}
 .item small{color:var(--sub)}
 .item.done .x{text-decoration:line-through;color:var(--sub)}
 .item.hday .x{cursor:default;color:var(--danger)}
-.memo{cursor:pointer;border-left:6px solid}
+.memo{cursor:pointer;position:relative;overflow:hidden;padding-left:20px}
+.memo .mbar{position:absolute;left:0;top:0;bottom:0;width:6px}
 .memo h3{margin:0 0 4px;font-size:16px}
 .memo p{margin:0;color:var(--sub);white-space:pre-wrap;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
 .memo small{color:var(--sub)}
+.memo.open p{display:block;overflow:visible;-webkit-line-clamp:unset;color:var(--text);margin:6px 0 8px}
+.memo .mact{display:flex;gap:4px;margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
 .empty{color:var(--sub);text-align:center;padding:20px 0}
 dialog{width:min(560px,92vw);max-height:92vh;overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);padding:16px}
 dialog::backdrop{background:#0006}
@@ -201,7 +204,7 @@ label.chk{display:flex;gap:8px;align-items:center;color:var(--text);margin:12px 
 </dialog>
 
 <dialog id="dlg">
-  <select id="mOwner" style="margin-bottom:8px"></select>
+  <div class="chips" id="mOwners" style="margin-bottom:10px"></div>
   <input id="mTitle" placeholder="제목" style="margin-bottom:8px">
   <textarea id="mBody" placeholder="내용"></textarea>
   <label class="chk"><input type="checkbox" id="mPriv"> 🔒 나만 보기 (비밀번호로 잠가서 보관, 상대방에게는 안 보여요)</label>
@@ -616,21 +619,52 @@ $('eDup').onclick=()=>{
 };
 
 /* ---------- 메모 ---------- */
+// 메모를 누르면 바로 수정 창이 뜨지 않고, 그 자리에서 내용이 펼쳐진다. 수정은 ✏️ 버튼으로.
+const memoOpen=new Set();
 function renderMemos(){
   const q=$('q').value.trim().toLowerCase();
   const list=allMemos().filter(m=>(m.title+m.body).toLowerCase().includes(q))
     .sort((a,b)=>(!!b.pinned-!!a.pinned)||b.updated-a.updated);
-  $('memoList').innerHTML=list.length?list.map(m=>`
-    <div class="card memo" data-id="${m.id}" style="border-left-color:${person(m.owner).color}">
+  $('memoList').innerHTML=list.length?list.map(m=>{
+    const open=memoOpen.has(m.id);
+    return `
+    <div class="card memo${open?' open':''}" data-id="${m.id}">
+      <i class="mbar" style="background:${barOf(m)}"></i>
       <h3>${m.pinned?'📌 ':''}${m.priv?'🔒 ':''}${esc(m.title||'제목 없음')}</h3>
       <p>${esc(m.body)}</p>
-      <small>${esc(person(m.owner).name)} · ${new Date(m.updated).toLocaleString('ko-KR')}</small>
-    </div>`).join(''):'<div class="empty">메모가 없어요</div>';
-  $('memoList').querySelectorAll('.memo').forEach(c=>c.onclick=()=>openMemo(c.dataset.id));
+      <small>${ownersOf(m).map(o=>esc(person(o).name)).join('·')} · ${new Date(m.updated).toLocaleString('ko-KR')}</small>
+      ${open?`<div class="mact"><button class="ghost" data-edit="${m.id}">✏️ 수정</button><button class="ghost" data-copy="${m.id}">📋 복사</button></div>`:''}
+    </div>`}).join(''):'<div class="empty">메모가 없어요</div>';
+  $('memoList').querySelectorAll('.memo').forEach(c=>c.onclick=()=>{
+    const id=c.dataset.id;
+    memoOpen.has(id)?memoOpen.delete(id):memoOpen.add(id);
+    renderMemos();
+  });
+  $('memoList').querySelectorAll('[data-edit]').forEach(b=>b.onclick=e=>{e.stopPropagation();openMemo(b.dataset.edit)});
+  $('memoList').querySelectorAll('[data-copy]').forEach(b=>b.onclick=async e=>{
+    e.stopPropagation();
+    const m=findMemo(b.dataset.copy);
+    await copyText((m.title?m.title+'\n':'')+m.body);
+    b.textContent='✓ 복사됨';
+  });
+}
+let memoOwners=new Set();
+function renderMemoOwnerChips(){
+  $('mOwners').innerHTML=db.people.map(p=>{
+    const on=memoOwners.has(p.id);
+    return `<button type="button" class="chip${on?' on':''}" data-p="${p.id}" style="border-color:${p.color};${on?`background:${p.color}`:''}">${esc(p.name)}</button>`;
+  }).join('');
+  $('mOwners').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
+    const id=b.dataset.p;
+    if(memoOwners.has(id)){if(memoOwners.size>1)memoOwners.delete(id)}   // 최소 1명은 선택
+    else memoOwners.add(id);
+    renderMemoOwnerChips();
+  });
 }
 function openMemo(id){
   editing=id?{...findMemo(id)}:{id:uid(),title:'',body:'',pinned:false,owner:cfg.me,isNew:true};
-  fillOwner($('mOwner'),editing.owner);
+  memoOwners=new Set(ownersOf(editing));
+  renderMemoOwnerChips();
   $('mTitle').value=editing.title;$('mBody').value=editing.body;
   $('mPriv').checked=!!editing.priv;
   $('mPin').textContent=editing.pinned?'📌 고정 해제':'📌 고정';
@@ -644,7 +678,7 @@ $('mCancel').onclick=()=>$('dlg').close();
 $('mPriv').onchange=async()=>{if($('mPriv').checked&&vaultOn()&&!vaultKey&&!await askVault())$('mPriv').checked=false};
 $('mSave').onclick=async()=>{
   if($('mPriv').checked&&vaultOn()&&!vaultKey&&!await askVault())return;
-  editing.title=$('mTitle').value.trim();editing.body=$('mBody').value;editing.owner=$('mOwner').value;editing.updated=Date.now();
+  editing.title=$('mTitle').value.trim();editing.body=$('mBody').value;editing.owner=[...memoOwners][0];editing.owners=[...memoOwners];editing.updated=Date.now();
   if($('mPriv').checked)editing.priv=true;else delete editing.priv;
   const isNew=editing.isNew;delete editing.isNew;
   if(!isNew||editing.title||editing.body)storeItem('memos',editing);
