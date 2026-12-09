@@ -1,5 +1,5 @@
 // 앱 껍데기만 캐시한다. 일정·메모 데이터(Firebase)는 건드리지 않는다.
-const CACHE = 'famcal-v3';
+const CACHE = 'famcal-v4';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

@@ -77,6 +77,11 @@ label.chk{display:flex;gap:8px;align-items:center;color:var(--text);margin:12px 
 .sum{font-size:14px;color:var(--accent);margin:6px 0 0;min-height:21px}
 .ttl{width:100%;font-size:20px;border:0;border-bottom:2px solid var(--line);border-radius:0;background:none;padding:8px 2px;margin-bottom:4px}
 .ttl:focus{outline:none;border-color:var(--accent)}
+.vrec{width:84px;height:84px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:32px;cursor:pointer;display:flex;align-items:center;justify-content:center;margin:14px auto 8px;transition:transform .15s,background .15s}
+.vrec.on{background:var(--danger);transform:scale(1.06);animation:vpulse 1.2s infinite}
+@keyframes vpulse{0%,100%{box-shadow:0 0 0 0 #ef444455}50%{box-shadow:0 0 0 14px #ef444400}}
+.vcard{border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px;background:var(--bg)}
+.vcard input,.vcard textarea{background:var(--card);margin-top:4px}
 .fr{display:flex;gap:12px;align-items:flex-start;margin-top:14px}
 .fr .ic{width:24px;text-align:center;font-size:18px;padding-top:7px;flex:none}
 .fr .bd{flex:1;min-width:0}
@@ -95,7 +100,8 @@ label.chk{display:flex;gap:8px;align-items:center;color:var(--text);margin:12px 
       <button id="tabM">📝 메모</button>
     </div>
     <span class="status" id="status"></span>
-    <button class="ghost" id="lockBtn" title="나만 보기 잠금">🔒</button>
+    <button class="ghost" id="voiceBtn" title="말로 메모">🎙️</button>
+    <button class="ghost" id="lockBtn" title="기존 나만 보기 자료 옮기기" hidden>🔒</button>
     <button class="ghost" id="gear" title="설정">⚙️</button>
   </div>
 
@@ -175,7 +181,7 @@ label.chk{display:flex;gap:8px;align-items:center;color:var(--text);margin:12px 
   </div></div>
 
   <div class="fr"><span class="ic">🔒</span><div class="bd">
-    <label class="chk" style="margin:6px 0 0"><input type="checkbox" id="ePriv"> 나만 보기 (비밀번호로 잠가서 보관, 상대방·위젯에는 안 보여요)</label>
+    <label class="chk" style="margin:6px 0 0"><input type="checkbox" id="ePriv"> 나만 보기 (내 폰에만 보여요, 가족 달력·위젯에는 안 보여요)</label>
   </div></div>
 
   <div class="fr"><span class="ic">☰</span><div class="bd">
@@ -207,7 +213,7 @@ label.chk{display:flex;gap:8px;align-items:center;color:var(--text);margin:12px 
   <div class="chips" id="mOwners" style="margin-bottom:10px"></div>
   <input id="mTitle" placeholder="제목" style="margin-bottom:8px">
   <textarea id="mBody" placeholder="내용"></textarea>
-  <label class="chk"><input type="checkbox" id="mPriv"> 🔒 나만 보기 (비밀번호로 잠가서 보관, 상대방에게는 안 보여요)</label>
+  <label class="chk"><input type="checkbox" id="mPriv"> 🔒 나만 보기 (내 폰에만 보여요)</label>
   <div class="row" style="margin-top:10px">
     <button class="ghost" id="mPin"></button>
     <button class="ghost" id="mDel" style="color:var(--danger)">삭제</button>
@@ -227,6 +233,8 @@ label.chk{display:flex;gap:8px;align-items:center;color:var(--text);margin:12px 
   <input id="sUrl" placeholder="https://xxxx-default-rtdb.firebaseio.com" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" inputmode="url">
   <label>가족 코드 (두 폰에 똑같이 입력, 남에게 알려주지 마세요)</label>
   <input id="sCode" placeholder="예: 우리집-7391" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false">
+  <label>알림·음성 서버 주소 (Cloudflare Worker URL)</label>
+  <input id="sWorker" placeholder="https://famcal-notify.xxxx.workers.dev" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" inputmode="url">
   <label>푸시 알림 (일정 알림을 이 폰으로 받기)</label>
   <div class="row"><button class="pri" id="pushBtn" type="button">이 폰에서 알림 켜기</button><button class="ghost" id="pushTest" type="button">테스트</button></div>
   <div class="status" id="pushMsg" style="white-space:normal;margin-top:6px"></div>
@@ -237,7 +245,35 @@ label.chk{display:flex;gap:8px;align-items:center;color:var(--text);margin:12px 
     <span style="flex:1"></span>
     <button class="pri" id="sSave">저장</button>
   </div>
-  <div class="status" style="margin-top:8px;white-space:normal">🔒 나만 보기 항목은 이 폰에만 있어요. 폰을 바꾸기 전에 "백업 저장"을 해 두세요.</div>
+  <div class="status" style="margin-top:8px;white-space:normal">🔒 나만 보기 항목도 내 계정으로 서버에 동기화돼요. (가족 달력·위젯에는 안 보여요)</div>
+</dialog>
+
+<dialog id="voiceDlg">
+  <div class="row" style="margin-bottom:6px">
+    <button class="ghost" id="vcClose" aria-label="닫기">✕</button>
+    <b style="flex:1;text-align:center">🎙️ 말로 메모</b>
+    <button class="pri" id="vcSave" hidden>저장</button>
+  </div>
+  <div id="vcRecBox" style="text-align:center;padding:8px 0">
+    <button type="button" class="vrec" id="vcBtn">🎙️</button>
+    <div id="vcTimer" style="font-weight:bold;font-size:18px;min-height:26px"></div>
+    <div class="hint" id="vcHint">버튼을 누르고 생각나는 대로 편하게 말씀하세요</div>
+    <details style="margin-top:14px;text-align:left">
+      <summary class="hint" style="cursor:pointer">말하기 어려울 땐 글로 적어서 정리하기</summary>
+      <div class="row" style="margin-top:8px">
+        <input id="vcTextIn" placeholder="예: 모레 3시 치과, 우유랑 계란 사기">
+        <button type="button" class="pri" id="vcTextGo">정리</button>
+      </div>
+    </details>
+  </div>
+  <div id="vcResBox" hidden>
+    <div class="hint" id="vcTranscript" style="background:var(--bg);padding:8px 10px;border-radius:8px;white-space:pre-wrap"></div>
+    <div id="vcItems"></div>
+    <div class="row" style="margin-top:12px">
+      <button type="button" class="ghost" id="vcRetry">🎙️ 다시 말하기</button>
+      <span style="flex:1"></span>
+    </div>
+  </div>
 </dialog>
 
 <script>
@@ -251,7 +287,7 @@ const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){re
 const DEFAULT_PEOPLE=[{id:'a',name:'아빠',color:'#3b82f6'},{id:'b',name:'엄마',color:'#ec4899'},{id:'c',name:'아이',color:'#f59e0b'}];
 let db=Object.assign({people:DEFAULT_PEOPLE,events:{},memos:{}},ls.get('fam-db',{}));
 let priv=Object.assign({events:{},memos:{}},ls.get('fam-priv',{}));   // 나만 보기: 이 폰에만 저장, 서버로 안 보냄
-let cfg=Object.assign({url:'',code:'',me:'a'},ls.get('fam-cfg',{}));
+let cfg=Object.assign({url:'',code:'',me:'a',worker:''},ls.get('fam-cfg',{}));
 let view=new Date(); view.setDate(1);
 let sel=key(new Date());
 let editing=null, editingEv=null, inflight=0;
@@ -352,6 +388,7 @@ const holidayName=d=>holidaysOf(+d.slice(0,4))[d]||'';
 
 /* ---------- 저장 / 동기화 ---------- */
 const base=()=>cfg.url&&cfg.code?`${cfg.url.replace(/\/+$/,'')}/rooms/${encodeURIComponent(cfg.code)}`:'';
+const personalPath=(kind,id)=>`personal/${encodeURIComponent(cfg.me)}/${kind}${id?'/'+id:''}`;
 const saveLocal=()=>ls.set('fam-db',db);
 async function push(path,val){
   saveLocal();
@@ -368,9 +405,13 @@ async function pull(){
     if(!r.ok)throw 0;
     const d=await r.json();
     if(d===null){await fetch(`${base()}.json`,{method:'PUT',body:JSON.stringify(db)})}
-    else{db={people:d.people||db.people,events:d.events||{},memos:d.memos||{}};saveLocal()}
+    else{
+      db={people:d.people||db.people,events:d.events||{},memos:d.memos||{}};saveLocal();
+      const p=(d.personal&&d.personal[cfg.me])||{};
+      priv={events:p.events||{},memos:p.memos||{}};savePriv();
+    }
     setStatus('ok');renderAll();
-    try{await pullVault()}catch(e){}
+    if(d)checkLegacyVault(d.vaultMeta&&d.vaultMeta[cfg.me],d.vault&&d.vault[cfg.me]).catch(()=>{});
   }catch(e){setStatus('err')}
 }
 function setStatus(s){
@@ -380,21 +421,21 @@ function setStatus(s){
 setInterval(pull,5000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
 
-// 공유(서버) ↔ 나만 보기(비밀번호로 잠근 보관함) 저장 위치를 priv 값에 따라 옮겨 준다
+// 공유(events/memos) ↔ 나만 보기(personal/{me}/...) 저장 위치를 priv 값에 따라 옮겨 준다
 function storeItem(kind,item){
   const shared=db[kind],mine=priv[kind];
   if(item.priv){
     if(shared[item.id]){delete shared[item.id];push(`${kind}/${item.id}`,null)}
-    mine[item.id]=item;
-    if(vaultKey)vaultPut(kind,item);else savePriv();   // 보관함이 잠겨 있거나 없으면 이 폰에만
+    mine[item.id]=item;savePriv();
+    push(personalPath(kind,item.id),item);
   }else{
-    if(mine[item.id]){delete mine[item.id];if(vaultKey)vaultDel(kind,item.id);else savePriv()}
+    if(mine[item.id]){delete mine[item.id];savePriv();push(personalPath(kind,item.id),null)}
     shared[item.id]=item;push(`${kind}/${item.id}`,item);
   }
 }
 function removeItem(kind,id){
   if(db[kind][id]){delete db[kind][id];push(`${kind}/${id}`,null)}
-  if(priv[kind][id]){delete priv[kind][id];if(vaultKey)vaultDel(kind,id);else savePriv()}
+  if(priv[kind][id]){delete priv[kind][id];savePriv();push(personalPath(kind,id),null)}
 }
 
 /* ---------- 공통 UI ---------- */
@@ -543,10 +584,7 @@ function syncRemindUI(){
   if(on&&!p)renderNotifyChips();
 }
 $('eRemind').onchange=()=>{if($('eRemind').value&&!evNotify.size)evNotify=new Set([cfg.me]);syncRemindUI()};
-$('ePriv').onchange=async()=>{
-  if($('ePriv').checked&&vaultOn()&&!vaultKey&&!await askVault())$('ePriv').checked=false;
-  syncRemindUI();
-};
+$('ePriv').onchange=()=>syncRemindUI();
 function openEv(ev,draft){
   const src=draft||ev;
   editingEv=ev&&!draft?ev:{id:uid()};
@@ -578,11 +616,10 @@ function openEv(ev,draft){
 }
 $('newEv').onclick=()=>openEv(null);
 $('eCancel').onclick=()=>$('evDlg').close();
-$('eSave').onclick=async()=>{
+$('eSave').onclick=()=>{
   const text=$('eText').value.trim();
   if(!text){alert('일정 내용을 입력해 주세요');return}
   if(!rpS){alert('날짜를 골라 주세요');return}
-  if($('ePriv').checked&&vaultOn()&&!vaultKey&&!await askVault())return;
   const ev=Object.assign(editingEv,{
     owner:[...evOwners][0],owners:[...evOwners],text,date:rpS,end:rpE,
     time:evTime(),
@@ -675,9 +712,7 @@ $('newMemo').onclick=()=>openMemo();
 $('q').oninput=renderMemos;
 $('mPin').onclick=()=>{editing.pinned=!editing.pinned;$('mPin').textContent=editing.pinned?'📌 고정 해제':'📌 고정'};
 $('mCancel').onclick=()=>$('dlg').close();
-$('mPriv').onchange=async()=>{if($('mPriv').checked&&vaultOn()&&!vaultKey&&!await askVault())$('mPriv').checked=false};
-$('mSave').onclick=async()=>{
-  if($('mPriv').checked&&vaultOn()&&!vaultKey&&!await askVault())return;
+$('mSave').onclick=()=>{
   editing.title=$('mTitle').value.trim();editing.body=$('mBody').value;editing.owner=[...memoOwners][0];editing.owners=[...memoOwners];editing.updated=Date.now();
   if($('mPriv').checked)editing.priv=true;else delete editing.priv;
   const isNew=editing.isNew;delete editing.isNew;
@@ -702,28 +737,18 @@ async function savePushSub(sub){
   await fetch(`${base()}/push/${subId(sub)}.json`,{method:'PUT',body:JSON.stringify({person:cfg.me,sub:sub.toJSON(),at:Date.now()})});
 }
 
-/* ---------- 나만 보기 보관함 ----------
-   일정·메모 내용은 '나만 보기 비밀번호'로 만든 열쇠로 암호화해서 서버에 둔다.
-   비밀번호를 입력한 화면(Safari 탭, 홈 화면 앱, 다른 폰)에서만 풀리고, 서버에는 내용을 읽을 수 없는 암호문만 있다.
-   알림이 걸린 일정은 시각만 따로 올라가서 서버가 제때 알림을 보낼 수 있다. 제목은 암호문으로만 간다. */
+/* ---------- 기존 암호화 나만 보기 → 개인 공간(personal/{me}) 자동 이관 ---------- */
 const kvOpen=()=>new Promise((res,rej)=>{const r=indexedDB.open('famcal-kv',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const kvGet=async k=>{const d=await kvOpen();return new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})};
-const kvSet=async(k,v)=>{const d=await kvOpen();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})};
 const kvDel=async k=>{const d=await kvOpen();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})};
 const enc8=new TextEncoder(),dec8=new TextDecoder();
-const b64e=u=>btoa(String.fromCharCode(...u));
 const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-const vaultOn=()=>!!base()&&!!(window.crypto&&crypto.subtle);
-let vaultKey=null,vMeta=null,vResolve=null;
 const vkey=()=>`vaultKey_${cfg.me}`;
+let legacyMeta=null,legacyRaw=null,legacyAsked=false;
+
 async function deriveKey(pin,saltB64){
   const km=await crypto.subtle.importKey('raw',enc8.encode(pin),'PBKDF2',false,['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64d(saltB64),iterations:200000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
-}
-async function encObj(obj,key){
-  const iv=crypto.getRandomValues(new Uint8Array(12));
-  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc8.encode(JSON.stringify(obj))));
-  return {iv:b64e(iv),ct:b64e(ct)};
 }
 async function decObj(rec,key){
   return JSON.parse(dec8.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(rec.iv)},key,b64d(rec.ct))));
@@ -733,124 +758,186 @@ async function fb(method,path,body){
   if(!r.ok)throw new Error(`${method} ${path} ${r.status}`);
   return method==='GET'?r.json():null;
 }
-function updateLockBtn(){
-  $('lockBtn').textContent=vaultKey?'🔓':'🔒';
-  $('lockBtn').title=vaultKey?'나만 보기 열림 (누르면 잠금)':'나만 보기 잠김 (누르면 비밀번호 입력)';
-}
-async function loadVaultKey(){
-  vaultKey=null;
-  try{vaultKey=(await kvGet(vkey()))||null}catch(e){}
-  updateLockBtn();
-}
-async function saveVaultKey(key){
-  await kvSet(vkey(),key);
-  await kvSet('vaultKey',key);   // 알림이 올 때 서비스 워커가 제목을 풀 때 쓴다
-  vaultKey=key;updateLockBtn();
-}
-async function lockVault(){
-  vaultKey=null;
+async function migrateVaultWithKey(key,raw){
+  for(const kind of ['events','memos'])for(const [id,rec] of Object.entries((raw&&raw[kind])||{})){
+    const o=await decObj(rec,key);o.priv=true;
+    priv[kind][id]=o;
+    await fb('PUT',personalPath(kind,id),o);
+  }
+  savePriv();
+  await fb('DELETE',`vault/${cfg.me}`);
+  await fb('DELETE',`vaultMeta/${cfg.me}`);
+  await fb('DELETE',`privAlarms/${cfg.me}`);
   try{await kvDel(vkey());await kvDel('vaultKey')}catch(e){}
   ls.set('fam-vault-raw',null);
-  priv={events:{},memos:{}};
-  updateLockBtn();renderAll();
+  $('lockBtn').hidden=true;
+  renderAll();
 }
-async function vaultPut(kind,item){
-  if(!vaultKey||!base())return;
-  inflight++;
+async function checkLegacyVault(meta,raw){
+  const hasItems=raw&&(Object.keys(raw.events||{}).length||Object.keys(raw.memos||{}).length);
+  if(!meta&&!hasItems){$('lockBtn').hidden=true;return}
+  legacyMeta=meta;legacyRaw=raw;
+  $('lockBtn').hidden=false;
   try{
-    await fb('PUT',`vault/${cfg.me}/${kind}/${item.id}`,await encObj(item,vaultKey));
-    if(kind==='events'){
-      if(item.remind!==undefined&&item.remind!==null&&item.remind!==''){
-        const t=await encObj({t:item.text},vaultKey);   // 알림 제목은 암호문으로만
-        await fb('PUT',`privAlarms/${cfg.me}/${item.id}`,{date:item.date,time:item.time||'',repeat:item.repeat||'',until:item.until||'',remind:item.remind,iv:t.iv,ct:t.ct});
-      }else await fb('DELETE',`privAlarms/${cfg.me}/${item.id}`);
-    }
-    setStatus('ok');
-  }catch(e){setStatus('err')}
-  finally{inflight--}
+    const k=await kvGet(vkey());
+    if(k){await migrateVaultWithKey(k,raw);return}
+  }catch(e){}
+  if(!legacyAsked){legacyAsked=true;openMigrateDlg()}
 }
-async function vaultDel(kind,id){
-  if(!base())return;
-  inflight++;
-  try{
-    await fb('DELETE',`vault/${cfg.me}/${kind}/${id}`);
-    if(kind==='events')await fb('DELETE',`privAlarms/${cfg.me}/${id}`);
-  }catch(e){setStatus('err')}
-  finally{inflight--}
+function openMigrateDlg(){
+  if(!legacyMeta)return;
+  $('vTitle').textContent='🔒 기존 나만 보기 자료 옮기기';
+  $('vDesc').textContent=`${person(cfg.me).name}의 예전 비밀번호 자료를 앞으로 비밀번호 없이 바로 쓸 수 있게 옮길게요. 기존 비밀번호를 한 번만 입력해 주세요.`;
+  $('vPin2').hidden=true;$('vReset').hidden=false;
+  $('vPin').value='';$('vMsg').textContent='';
+  $('vdlg').showModal();$('vPin').focus();
 }
-async function applyVault(raw){
-  const next={events:{},memos:{}};let ok=0,bad=0;
-  for(const kind of ['events','memos'])for(const [id,rec] of Object.entries(raw[kind]||{})){
-    try{const o=await decObj(rec,vaultKey);o.priv=true;next[kind][id]=o;ok++}catch(e){bad++}
-  }
-  if(bad&&!ok){await lockVault();return}   // 다른 기기에서 비밀번호를 새로 만든 경우: 다시 입력하게 한다
-  priv=next;renderAll();
-}
-async function pullVault(){
-  if(!vaultOn()||!vaultKey)return;
-  const raw=(await fb('GET',`vault/${cfg.me}`))||{};
-  ls.set('fam-vault-raw',{me:cfg.me,raw});   // 암호문만 저장해 두면 인터넷이 없어도 열 수 있다
-  await applyVault(raw);
-}
-// 보관함을 쓰기 전에 이 폰에만 있던 나만 보기 항목을 보관함으로 옮긴다
-async function migrateLocalPriv(){
-  const old=ls.get('fam-priv',null);
-  if(!old)return;
-  for(const kind of ['events','memos'])for(const it of Object.values(old[kind]||{}))await vaultPut(kind,it);
-  ls.set('fam-priv',{events:{},memos:{}});
-}
-function askVault(){
-  return new Promise(async resolve=>{
-    if(!vaultOn()){alert('나만 보기 보관함은 서버 주소와 가족 코드를 설정한 뒤 쓸 수 있어요.');resolve(false);return}
-    try{vMeta=await fb('GET',`vaultMeta/${cfg.me}`)}catch(e){alert('서버에 연결하지 못했어요');resolve(false);return}
-    $('vTitle').textContent=vMeta?'🔒 나만 보기 비밀번호 입력':'🔒 나만 보기 비밀번호 만들기';
-    $('vDesc').textContent=vMeta?`${person(cfg.me).name}의 나만 보기를 여는 비밀번호예요.`
-      :'나만 보기 일정·메모를 암호로 잠가서 서버에 보관해요. 이 비밀번호는 복구할 수 없으니 꼭 기억해 주세요. (4자 이상)';
-    $('vPin2').hidden=!!vMeta;$('vReset').hidden=!vMeta;
-    $('vPin').value='';$('vPin2').value='';$('vMsg').textContent='';
-    vResolve=resolve;
-    $('vdlg').showModal();$('vPin').focus();
-  });
-}
-function finishV(ok){const r=vResolve;vResolve=null;$('vdlg').close();if(r)r(ok)}
-$('vdlg').addEventListener('close',()=>{if(vResolve){const r=vResolve;vResolve=null;r(false)}});
-$('vCancel').onclick=()=>finishV(false);
+$('lockBtn').onclick=openMigrateDlg;
+$('vCancel').onclick=()=>$('vdlg').close();
 $('vOk').onclick=async()=>{
   const pin=$('vPin').value,msg=$('vMsg');
   msg.textContent='';
-  if(pin.length<4){msg.textContent='4자 이상 입력해 주세요';return}
-  if(!vMeta&&pin!==$('vPin2').value){msg.textContent='두 번 입력한 비밀번호가 달라요';return}
+  if(!legacyMeta){$('vdlg').close();return}
   $('vOk').disabled=true;
   try{
-    let key;
-    if(!vMeta){
-      const salt=b64e(crypto.getRandomValues(new Uint8Array(16)));
-      key=await deriveKey(pin,salt);
-      await fb('PUT',`vaultMeta/${cfg.me}`,{salt,...await encObj({ok:'famcal'},key)});
-    }else{
-      key=await deriveKey(pin,vMeta.salt);
-      try{await decObj(vMeta,key)}catch(e){msg.textContent='비밀번호가 맞지 않아요';return}
-    }
-    await saveVaultKey(key);
-    await migrateLocalPriv();
-    await pullVault();
-    finishV(true);
+    const key=await deriveKey(pin,legacyMeta.salt);
+    try{await decObj(legacyMeta,key)}catch(e){msg.textContent='비밀번호가 맞지 않아요';return}
+    await migrateVaultWithKey(key,legacyRaw||{});
+    $('vdlg').close();
+    alert('기존 나만 보기 자료를 모두 옮겼어요!');
   }catch(e){msg.textContent='실패했어요: '+(e.message||e)}
   finally{$('vOk').disabled=false}
 };
 $('vReset').onclick=async()=>{
-  if(!confirm('비밀번호를 잊었다면 초기화해야 해요.\n서버에 보관된 나만 보기 일정·메모가 모두 삭제돼요. 계속할까요?'))return;
+  if(!confirm('비밀번호를 잊었다면 기존 잠긴 자료만 지울까요?\n(새로 쓰는 나만 보기는 비밀번호 없이 저장돼요)'))return;
   try{
     await fb('DELETE',`vault/${cfg.me}`);await fb('DELETE',`vaultMeta/${cfg.me}`);await fb('DELETE',`privAlarms/${cfg.me}`);
-  }catch(e){$('vMsg').textContent='초기화하지 못했어요';return}
-  await lockVault();
-  finishV(false);
-  alert('초기화했어요. 나만 보기를 다시 쓰려면 새 비밀번호를 만들어 주세요.');
+  }catch(e){$('vMsg').textContent='지우지 못했어요';return}
+  $('lockBtn').hidden=true;$('vdlg').close();
 };
-$('lockBtn').onclick=async()=>{
-  if(!vaultOn()){alert('나만 보기 보관함은 서버 주소와 가족 코드를 설정한 뒤 쓸 수 있어요.');return}
-  if(vaultKey){if(confirm('나만 보기를 잠글까요?\n잠그면 비밀번호를 다시 입력해야 열려요.'))await lockVault()}
-  else if(await askVault())renderAll();
+
+/* ---------- 말로 하는 메모 (음성 녹음 → Gemini 정리) ---------- */
+let vcRec=null,vcChunks=[],vcSec=0,vcTick=null,vcDraft=null;
+function resetVoiceUI(){
+  vcDraft=null;
+  $('vcRecBox').hidden=false;$('vcResBox').hidden=true;$('vcSave').hidden=true;
+  $('vcBtn').classList.remove('on');$('vcBtn').textContent='🎙️';$('vcBtn').disabled=false;
+  $('vcTimer').textContent='';$('vcHint').textContent='버튼을 누르고 생각나는 대로 편하게 말씀하세요';
+  $('vcTextIn').value='';
+}
+function stopRecTracks(){
+  if(vcTick){clearInterval(vcTick);vcTick=null}
+  if(vcRec&&vcRec.stream)vcRec.stream.getTracks().forEach(t=>t.stop());
+}
+async function startRec(){
+  if(!cfg.worker||!cfg.code){alert('먼저 ⚙️ 설정에서 가족 코드와 알림·음성 서버 주소를 저장해 주세요.');return}
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||'';
+    vcChunks=[];vcSec=0;
+    vcRec=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
+    vcRec.ondataavailable=e=>{if(e.data&&e.data.size)vcChunks.push(e.data)};
+    vcRec.onstop=()=>{
+      stopRecTracks();
+      const blob=new Blob(vcChunks,{type:vcRec.mimeType||'audio/webm'});
+      sendVoice({audio:blob,mimeType:blob.type});
+    };
+    vcRec.start();
+    $('vcBtn').classList.add('on');$('vcBtn').textContent='⏹️';
+    $('vcTimer').textContent='00:00';
+    $('vcHint').textContent='듣고 있어요… 다 말했으면 버튼을 누르세요';
+    vcTick=setInterval(()=>{vcSec++;$('vcTimer').textContent=`${pad(Math.floor(vcSec/60))}:${pad(vcSec%60)}`},1000);
+  }catch(e){
+    $('vcHint').textContent='마이크를 켤 수 없어요. 아래 글 입력칸을 이용하거나 마이크 권한을 허용해 주세요.';
+  }
+}
+function stopRec(){if(vcRec&&vcRec.state==='recording'){vcRec.stop();$('vcBtn').disabled=true;$('vcHint').textContent='AI가 내용을 정리하고 있어요…'}}
+$('vcBtn').onclick=()=>{if(vcRec&&vcRec.state==='recording')stopRec();else startRec()};
+$('vcTextGo').onclick=()=>{const t=$('vcTextIn').value.trim();if(t)sendVoice({text:t})};
+$('vcRetry').onclick=()=>{resetVoiceUI();startRec()};
+$('vcClose').onclick=()=>{if(vcRec&&vcRec.state==='recording'){vcRec.onstop=null;vcRec.stop();stopRecTracks()} $('voiceDlg').close()};
+$('voiceBtn').onclick=()=>openVoice(false);
+function openVoice(autoStart){
+  resetVoiceUI();
+  $('voiceDlg').showModal();
+  if(autoStart)startRec();
+}
+async function sendVoice({audio,mimeType,text}){
+  if(!cfg.worker||!cfg.code){alert('먼저 ⚙️ 설정에서 가족 코드와 알림·음성 서버 주소를 저장해 주세요.');return}
+  $('vcBtn').disabled=true;$('vcTextGo').disabled=true;
+  $('vcHint').textContent='AI가 날짜·일정·메모로 정리하고 있어요…';
+  try{
+    const fd=new FormData();
+    fd.append('code',cfg.code);fd.append('me',cfg.me);fd.append('save','0');
+    if(audio)fd.append('audio',audio,mimeType&&mimeType.includes('mp4')?'voice.m4a':'voice.webm');
+    if(text)fd.append('text',text);
+    const r=await fetch(`${cfg.worker.replace(/\/+$/,'')}/voice`,{method:'POST',body:fd});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'서버 오류');
+    vcDraft=d;
+    renderVoicePreview(d);
+  }catch(e){
+    $('vcHint').textContent='정리에 실패했어요: '+(e.message||e);
+    $('vcBtn').disabled=false;$('vcBtn').classList.remove('on');$('vcBtn').textContent='🎙️';
+  }finally{$('vcTextGo').disabled=false}
+}
+function renderVoicePreview(d){
+  $('vcRecBox').hidden=true;$('vcResBox').hidden=false;
+  $('vcTranscript').textContent=d.transcript?`“${d.transcript}”`:'';
+  const items=[];
+  (d.events||[]).forEach((e,i)=>items.push(`
+    <div class="vcard" data-kind="ev" data-i="${i}">
+      <div class="row"><label class="chk" style="margin:0;flex:1"><input type="checkbox" class="vc-use" checked> 📅 일정</label>
+      <label class="chk" style="margin:0"><input type="checkbox" class="vc-priv" ${e.priv!==false?'checked':''}> 🔒 나만 보기</label></div>
+      <input class="vc-text" value="${esc(e.text||'')}" placeholder="일정 제목">
+      <div class="row" style="margin-top:4px"><input type="date" class="vc-date" value="${esc(e.date||sel)}"><input type="time" class="vc-time" value="${esc(e.time||'')}"></div>
+      <select class="vc-rem" style="margin-top:4px">
+        <option value="" ${!e.remind?'selected':''}>알림 없음</option>
+        <option value="0" ${e.remind==='0'?'selected':''}>정시 알림</option>
+        <option value="10" ${e.remind==='10'?'selected':''}>10분 전</option>
+        <option value="30" ${e.remind==='30'?'selected':''}>30분 전</option>
+        <option value="60" ${e.remind==='60'?'selected':''}>1시간 전</option>
+        <option value="1440" ${e.remind==='1440'?'selected':''}>하루 전</option>
+      </select>
+    </div>`));
+  (d.memos||[]).forEach((m,i)=>items.push(`
+    <div class="vcard" data-kind="memo" data-i="${i}">
+      <div class="row"><label class="chk" style="margin:0;flex:1"><input type="checkbox" class="vc-use" checked> 📝 메모</label>
+      <label class="chk" style="margin:0"><input type="checkbox" class="vc-priv" ${m.priv!==false?'checked':''}> 🔒 나만 보기</label></div>
+      <input class="vc-title" value="${esc(m.title||'')}" placeholder="메모 제목">
+      <textarea class="vc-body" style="min-height:70px">${esc(m.body||'')}</textarea>
+    </div>`));
+  $('vcItems').innerHTML=items.length?items.join(''):'<div class="empty">추출된 일정이나 메모가 없어요. 다시 말씀해 보세요.</div>';
+  $('vcSave').hidden=!items.length;
+}
+$('vcSave').onclick=()=>{
+  let firstEvDate='';
+  $('vcItems').querySelectorAll('.vcard').forEach(card=>{
+    if(!card.querySelector('.vc-use').checked)return;
+    const isPriv=card.querySelector('.vc-priv').checked;
+    if(card.dataset.kind==='ev'){
+      const src=(vcDraft.events||[])[+card.dataset.i]||{};
+      const text=card.querySelector('.vc-text').value.trim();
+      const date=card.querySelector('.vc-date').value;
+      if(!text||!date)return;
+      const ev={id:uid(),owner:cfg.me,owners:[cfg.me],text,date,end:src.end||'',time:card.querySelector('.vc-time').value,repeat:''};
+      if(src.note)ev.note=src.note;
+      const rem=card.querySelector('.vc-rem').value;
+      if(rem!==''){ev.remind=rem;if(!isPriv)ev.notifyTo=[cfg.me]}
+      if(isPriv)ev.priv=true;
+      storeItem('events',ev);
+      if(!firstEvDate)firstEvDate=date;
+    }else{
+      const title=card.querySelector('.vc-title').value.trim();
+      const body=card.querySelector('.vc-body').value.trim();
+      if(!title&&!body)return;
+      const memo={id:uid(),owner:cfg.me,owners:[cfg.me],title,body,pinned:false,updated:Date.now()};
+      if(isPriv)memo.priv=true;
+      storeItem('memos',memo);
+    }
+  });
+  if(firstEvDate){sel=firstEvDate;view=new Date(firstEvDate.slice(0,7)+'-01T00:00')}
+  $('voiceDlg').close();renderAll();
 };
 async function renderPushUI(){
   const btn=$('pushBtn'),msg=$('pushMsg');
@@ -894,18 +981,17 @@ $('pushTest').onclick=async()=>{
 $('gear').onclick=()=>{
   fillOwner($('sMe'),cfg.me);
   $('sPeople').innerHTML=db.people.map(p=>`<div class="row" style="margin-bottom:6px"><input data-n="${p.id}" value="${esc(p.name)}"><input type="color" data-k="${p.id}" value="${p.color}"></div>`).join('');
-  $('sUrl').value=cfg.url;$('sCode').value=cfg.code;
+  $('sUrl').value=cfg.url;$('sCode').value=cfg.code;$('sWorker').value=cfg.worker||'';
   renderPushUI();
   $('set').showModal();
 };
 $('sSave').onclick=()=>{
   db.people.forEach(p=>{p.name=document.querySelector(`[data-n="${p.id}"]`).value.trim()||p.name;p.color=document.querySelector(`[data-k="${p.id}"]`).value});
-  let u=$('sUrl').value.trim().replace(/\s+/g,'').replace(/\/+$/,'');
-  if(u&&!/^https?:\/\//i.test(u))u='https://'+u;
-  cfg={url:u.replace(/^HTTPS?:/,m=>m.toLowerCase()),code:$('sCode').value.trim(),me:$('sMe').value};
+  const normUrl=v=>{let u=v.trim().replace(/\s+/g,'').replace(/\/+$/,'');if(u&&!/^https?:\/\//i.test(u))u='https://'+u;return u.replace(/^HTTPS?:/,m=>m.toLowerCase())};
+  cfg={url:normUrl($('sUrl').value),code:$('sCode').value.trim(),me:$('sMe').value,worker:normUrl($('sWorker').value)};
   ls.set('fam-cfg',cfg);saveLocal();
   if(base()){push('people',db.people);curSub().then(s=>s&&savePushSub(s)).catch(()=>{})} // 폰 주인이 바뀌면 알림 대상도 갱신
-  $('set').close();setStatus('ok');priv=base()?{events:{},memos:{}}:priv;loadVaultKey().then(()=>{renderAll();pull()});
+  $('set').close();setStatus('ok');priv=base()?{events:{},memos:{}}:priv;legacyAsked=false;renderAll();pull();
 };
 $('exp').onclick=()=>{
   const a=document.createElement('a');
@@ -920,8 +1006,9 @@ $('file').onchange=async e=>{
     if(confirm('현재 데이터를 백업 파일 내용으로 바꿀까요?')){
       db={people:d.people,events:d.events,memos:d.memos};saveLocal();
       if(d.priv){
-        priv={events:d.priv.events||{},memos:d.priv.memos||{}};
-        if(vaultKey){for(const k of ['events','memos'])for(const it of Object.values(priv[k]))vaultPut(k,it)}else savePriv();
+        priv={events:d.priv.events||{},memos:d.priv.memos||{}};savePriv();
+        if(base())fetch(`${base()}/${personalPath('events')}.json`,{method:'PUT',body:JSON.stringify(priv.events)})
+          .then(()=>fetch(`${base()}/${personalPath('memos')}.json`,{method:'PUT',body:JSON.stringify(priv.memos)}));
       }
       if(base())fetch(`${base()}.json`,{method:'PUT',body:JSON.stringify(db)});
       renderAll();
@@ -931,12 +1018,12 @@ $('file').onchange=async e=>{
 };
 
 function renderAll(){renderCal();renderEv();renderMemos()}
-// 설치 도우미 링크(#s=서버&c=코드&me=주인)로 열면 설정을 자동 입력하고 주소에서 지운다
+// 설치 도우미 링크(#s=서버&c=코드&me=주인&w=워커)로 열면 설정을 자동 입력하고 주소에서 지운다
 (function(){
   const h=location.hash.slice(1);
   if(!h.startsWith('s='))return;
   const q=new URLSearchParams(h);
-  cfg={url:q.get('s')||'',code:q.get('c')||'',me:q.get('me')||cfg.me};
+  cfg={url:q.get('s')||'',code:q.get('c')||'',me:q.get('me')||cfg.me,worker:q.get('w')||cfg.worker||''};
   ls.set('fam-cfg',cfg);
   try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
 })();
@@ -948,13 +1035,14 @@ function renderAll(){renderCal();renderEv();renderMemos()}
   try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
   setTimeout(()=>openEv(null),0);
 })();
+// 바로 말로 메모: #voice 로 열면 즉시 녹음 창을 연다
+(function(){
+  if(!location.hash.startsWith('#voice'))return;
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  setTimeout(()=>openVoice(true),0);
+})();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-setStatus('ok');renderAll();
-loadVaultKey().then(()=>{
-  const c=ls.get('fam-vault-raw',null);
-  if(vaultKey&&c&&c.me===cfg.me)applyVault(c.raw);   // 인터넷 없이도 열리게 저장해 둔 암호문부터
-  pull();
-});
+setStatus('ok');renderAll();pull();
 </script>
 </body>
 </html>
